@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Printer Web Interface</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/script.js"></script>
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="navbar" id="myNavbar">
+        <a href="#home" onclick="showSection('home')">Home</a>
+        <a href="#sd-content" onclick="showSection('sd-content')">SD Content</a>
+        <a href="#console" onclick="showSection('console')">Console</a>
+        <a href="#settings" onclick="showSection('settings')">Settings</a>
+        <a href="#bed_leveling" onclick="showSection('bed_leveling')">Bed Leveling</a>
+        <a href="javascript:void(0);" class="icon" onclick="toggleNavbar()">
+            &#9776;
+        </a>
+    </div>
+
+    <div class="section-container">
+        <div id="home" class="section active">
+            <h2>Home</h2>
+            <p>Welcome to the 3D Printer Web Interface.</p>
+            <div style="display: flex; justify-content: center; gap: 20px; flex-wrap: wrap;">
+                <div class="move-container">
+                    <div class="move-header">
+                        <span>Move</span>
+                        <button style="background: none; border: none; color: white; cursor: pointer;">🔒</button>
+                    </div>
+                    <div class="move-options">
+                        <button onclick="setHeadMovementRange(0.1)">0.1 mm</button>
+                        <button onclick="setHeadMovementRange(1)">1 mm</button>
+                        <button class="active" onclick="setHeadMovementRange(10)">10 mm</button>
+                        <button onclick="setHeadMovementRange(100)">100 mm</button>
+                    </div>
+                    <div class="controls">
+                        <div class="xy-controls">
+                            <button onclick="moveHead('Y', movementStep)">
+                                <span class="material-icons">keyboard_arrow_up</span>
+                            </button>
+                            <div>
+                                <button onclick="moveHead('X', -movementStep)">
+                                    <span class="material-icons">chevron_left</span>
+                                </button>
+                                <button onclick="sendGCode('G28')">
+                                    <span class="material-icons">home</span>
+                                </button>
+                                <button onclick="moveHead('X', movementStep)">
+                                    <span class="material-icons">chevron_right</span>
+                                </button>
+                            </div>
+                            <button onclick="moveHead('Y', -movementStep)">
+                                <span class="material-icons">keyboard_arrow_down</span>
+                            </button>
+                        </div>
+                        <div class="z-controls">
+                            <button onclick="moveHead('Z', movementStep)">
+                                <span class="material-icons">keyboard_arrow_up</span>
+                            </button>
+                            <button onclick="sendGCode('G28 Z')">
+                                <span class="material-icons">home</span>
+                            </button>
+                            <button onclick="moveHead('Z', -movementStep)">
+                                <span class="material-icons">keyboard_arrow_down</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="head-position">
+                        <h3>Head Position</h3>
+                        <p>X: <span id="headX">0.00</span> mm</p>
+                        <p>Y: <span id="headY">0.00</span> mm</p>
+                        <p>Z: <span id="headZ">0.00</span> mm</p>
+                    </div>
+                </div>
+
+                <!-- Temperature Display -->
+                <div class="temperature-display">
+                    <div class="temperature-gauge">
+                        <div class="gauge-label">Bed Temp</div>
+                        <div class="gauge-value" id="bedTemp">60°C</div>
+                        <div class="gauge-target" id="bedTarget">Target: 70°C</div>
+                    </div>
+                    <div class="temperature-gauge">
+                        <div class="gauge-label">Nozzle Temp</div>
+                        <div class="gauge-value" id="nozzleTemp">200°C</div>
+                        <div class="gauge-target" id="nozzleTarget">Target: 220°C</div>
+                    </div>
+
+                    <!-- Input for Nozzle Temperature -->
+                    <div class="temperature-input">
+                        <label for="nozzleTempInput">Set Nozzle Temp:</label>
+                        <input type="number" id="nozzleTempInput" placeholder="Enter temp (°C)">
+                        <button onclick="setNozzleTemperature()">Set Nozzle Temp</button>
+                    </div>
+
+                    <!-- Input for Bed Temperature -->
+                    <div class="temperature-input">
+                        <label for="bedTempInput">Set Bed Temp:</label>
+                        <input type="number" id="bedTempInput" placeholder="Enter temp (°C)">
+                        <button onclick="setBedTemperature()">Set Bed Temp</button>
+                    </div>
+
+                    <!-- Temperature Monitoring -->
+                    <div class="temperature-monitoring">
+                        <label for="temperatureMonitoringCheckbox">
+                            <input type="checkbox" id="temperatureMonitoringCheckbox" onchange="toggleTemperatureMonitoring()">
+                            Enable Temperature Monitoring
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Graph Container -->
+                <div class="temperature-graph">
+                    <canvas id="temperatureGraph"></canvas>
+                </div>
+                <div>
+                    <button onclick="resumePrintState()">Resume Print State</button>
+                </div>
+            </div>
+
+            <!-- Print Status -->
+            <div id="printing" class="printing">
+                <div id="print-status" class="print-status">
+                    <h3>Print Progress</h3>
+                    <div class="progress-bar-container">
+                        <div class="progress-bar" id="progress-bar"></div>
+                    </div>
+                    <p id="progress-percentage">0%</p>
+                </div>
+                <div id="print-controls" class="print-controls">
+                    <button onclick="sendGCode('M25')">Pause Print</button>
+                    <button onclick="sendGCode('M108')">Resume Print</button>
+                    <button onclick="sendGCode('M524')">Stop Print</button>
+                </div>
+                <p id="elapsed-time">Elapsed Time: 00:00:00</p>
+                <p id="estimated-time">Estimated Time Remaining: --:--:--</p>
+            </div>
+        </div>
+
+        <div id="sd-content" class="section">
+            <h2>SD Content</h2>
+            <p>Content from the SD card will be displayed here.</p>
+            <div id="fileList" class="file-list">
+                <!-- File entries will be dynamically added here -->
+            </div>
+        </div>
+
+        <div id="console" class="section">
+            <h2>ESP32 WebSocket Communication</h2>
+            <div id="console-containter" class="console-container">
+                <div class="console-controls">
+                    <div id="log" class="log"></div>
+                    <div class="input-container">
+                        <input type="text" id="messageInput" placeholder="Enter message" onkeydown="handleKeyPress(event)">
+                        <button onclick="sendMessage()">Send</button>
+                    </div>
+                </div>
+                <div class="button-container">
+                    <button onclick="reconnectWebSocket()">Reconnect</button>
+                    <button onclick="toggleAutoScroll()">Toggle Auto Scroll</button>
+                    <button onclick="scrollToEnd()">Scroll to End</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="settings" class="section">
+            <h2>Settings</h2>
+            <p>Settings for the application will be displayed here.</p>
+        </div>
+
+        <div id="bed_leveling" class="section">
+            <h2>Bed Leveling</h2>
+            <p>Bed leveling settings will be displayed here.</p>
+            <div style="display: flex; gap: 10px; justify-content: center;">
+                <button onclick="sendGCode('G28');sendGCode('G29')">Auto Bed Leveling</button>
+                <button onclick="sendGCode('M500')">Save Mesh</button>
+            </div>
+            <div id="bedLevelingMatrix" class="bed-leveling-matrix">
+                <!-- Matrix will be dynamically generated here -->
+            </div>
+
+            <!-- Z Offset Wizard Section -->
+            <div id="zOffsetWizardSection" style="margin-top:20px;">
+                <button id="activateZOffsetWizardBtn" onclick="activateZOffsetWizard()">Activate Z Offset Wizard</button>
+                <button id="deactivateZOffsetWizardBtn" onclick="deactivateZOffsetWizard()" style="display:none;">Deactivate Z Offset Wizard</button>
+                <div id="zOffsetWizardContent">
+                    <p>Z Offset Wizard is active. Adjust your Z offset as needed, then deactivate the wizard when done.</p>
+                    <div id="zOffsetWizardControls">
+                        <div id="zOffsetControls">
+                            <label for="zOffsetInput" style="padding: 10pt;">Z Offset:</label>
+                            <input type="number" step="0.01" id="zOffsetInput" style="width: 30%;" />
+                            <span id="zOffsetValue" style="margin-left:10px;"></span>
+                            <!-- Optionally, add a button to send the new Z offset -->
+                            <button onclick="setZOffset()">Set Z Offset</button>
+                        </div>
+                        <div id="zOffsetMatrix" style="margin-top:10px;"></div>
+                        <button id="springsOffsetCheckBtn" onclick="startSpringsOffsetCheck()">Springs offset check</button>
+                        <div id="springsOffsetMatrix" style="margin-top:10px;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="printerStatus" class="printer-status">Offline</div>
+</body>
+
+</html>
